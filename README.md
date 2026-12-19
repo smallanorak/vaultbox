@@ -108,6 +108,8 @@ Windows 免安装桌面密码保险库。所有账号密码经 **scrypt 派生�
 
 ## 从源码运行
 
+打包好的免安装版（Windows x64，解压即用）见 [GitHub Releases](https://github.com/smallanorak/vaultbox/releases)；Gitee 侧不附二进制。
+
 ```bash
 npm install        # electron 31 + resedit
 npm start          # 开发运行
