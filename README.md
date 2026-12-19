@@ -6,7 +6,7 @@ Windows 免安装桌面密码保险库。所有账号密码经 **scrypt 派生�
 
 `Electron 31` · `Windows 10/11 x64` · `MIT`
 
-![主界面](screenshots/07-明文显示.png)
+![主界面](screenshots/09-主界面.png)
 
 ---
 
@@ -56,19 +56,29 @@ Windows 免安装桌面密码保险库。所有账号密码经 **scrypt 派生�
 
 ### 界面
 
-左侧分类导航、中间条目列表、右侧详情卡片，无边框深色玻璃风，自绘标题栏。
+左侧分类导航、中间条目列表、右侧详情卡片，无边框深色玻璃风，自绘标题栏（上图即解锁后的主界面）。
 
-| 创建保险库 | 解锁 |
+| 首次进入（空库引导） | 解锁 |
 | --- | --- |
-| ![](screenshots/01-创建保险库.png) | ![](screenshots/02-解锁.png) |
+| ![](screenshots/03-首次进入.png) | ![](screenshots/02-解锁.png) |
 
-| 新建条目 | 密文模式 |
+| 新建条目（一站点多账号） | 搜索定位 |
 | --- | --- |
-| ![](screenshots/04-新建条目.png) | ![](screenshots/08-密文显示.png) |
+| ![](screenshots/04-新建条目.png) | ![](screenshots/10-搜索.png) |
 
-| 设置 | 锁定页 |
+| 收藏视图 | 密文模式（全部掩码） |
 | --- | --- |
-| ![](screenshots/05-设置.png) | ![](screenshots/06-锁定页.png) |
+| ![](screenshots/11-收藏.png) | ![](screenshots/08-密文显示.png) |
+
+| 详情（明文） | 设置 |
+| --- | --- |
+| ![](screenshots/07-明文显示.png) | ![](screenshots/05-设置.png) |
+
+| 锁定页 | 创建主密码 |
+| --- | --- |
+| ![](screenshots/06-锁定页.png) | ![](screenshots/01-创建保险库.png) |
+
+截图由 `scripts/shots/*.js` 配合开发钩子生成，全部用临时数据目录，不碰真实保险库。
 
 ---
 

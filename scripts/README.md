@@ -62,3 +62,23 @@ node_modules\electron\dist\electron.exe . --data-dir=scripts\_smoke --shot=scrip
 - 连续启动前先 `Get-Process 密匣,electron | Stop-Process -Force`，否则单实例锁会互相抢占。
 - 后台启动建议 `Start-Process ... -RedirectStandardOutput`，前台 `| Select-Object` 有时不产出日志。
 - 测试完删掉 `scripts\_demo*`、`scripts\_smoke*`、`scripts\_x.png` 等临时产物。
+
+## 截图（shots）补充
+
+`shots/` 下每个脚本对应一张 README 截图，除 `seed-demo.js` 外都假定数据目录里已有演示库（先用 `seed-demo.js` 跑一次）：
+
+| 脚本 | 产物 |
+| --- | --- |
+| `seed-demo.js` | 建库并写入 4 条演示数据（公司 VPN / 知乎 / GitHub / 公司邮箱） |
+| `unlock.js` | `screenshots/09-主界面.png`（解锁后停在全部条目） |
+| `search.js` | `screenshots/10-搜索.png`（搜索 GitHub 并选中结果） |
+| `favorite.js` | `screenshots/11-收藏.png`（切到收藏视图） |
+| `detail-plain.js` / `detail-masked.js` | `07-明文显示` / `08-密文显示` |
+| `form-new.js` | `04-新建条目` |
+
+```powershell
+# 1) 造演示库（新目录，第一次会走「创建保险库」）
+node_modules\electron\dist\electron.exe . --data-dir=scripts\_shot --shot=screenshots\_tmp.png --js=scripts\shots\seed-demo.js
+# 2) 再按需出图（同一目录，走解锁）
+node_modules\electron\dist\electron.exe . --data-dir=scripts\_shot --shot=screenshots\09-主界面.png --js=scripts\shots\unlock.js
+```
