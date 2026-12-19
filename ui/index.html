@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;" />
+<title>密匣 · 本地密码保险库</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<!-- ===== 标题栏 ===== -->
+<header class="titlebar">
+  <div class="brand">
+    <div class="logo">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="10" width="16" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1.2" fill="currentColor" stroke="none"/>
+      </svg>
+    </div>
+    <span class="brand-name">密匣</span>
+    <span class="brand-sub">本地密码保险库</span>
+  </div>
+
+  <div class="search-wrap">
+    <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+    <input id="search" type="text" placeholder="搜索网站、账号或备注…  Ctrl+F" autocomplete="off" spellcheck="false" />
+    <button class="search-clear" id="searchClear" title="清空">×</button>
+  </div>
+
+  <div class="title-actions">
+    <button class="btn btn-ghost" id="btnCapture" title="读取当前浏览器地址并保存账密 (Ctrl+Alt+S)">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.7"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15.3"/><path d="M4 20v-5h5"/></svg>
+      <span>从浏览器获取</span>
+    </button>
+    <button class="btn btn-primary" id="btnNew" title="新建条目 (Ctrl+N)">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      <span>新建</span>
+    </button>
+    <div class="win-controls">
+      <button data-win="minimize" title="最小化"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2 6h8" stroke="currentColor" stroke-width="1.2"/></svg></button>
+      <button data-win="maximize" title="最大化"><svg viewBox="0 0 12 12" width="12" height="12"><rect x="2.5" y="2.5" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
+      <button data-win="close" class="close" title="隐藏到托盘"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.2"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<!-- ===== 主体 ===== -->
+<main class="app" id="app">
+  <aside class="sidebar">
+    <nav>
+      <button class="nav-item active" data-filter="all">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 9.5h17"/></svg>
+        <span>全部条目</span><em id="countAll">0</em>
+      </button>
+      <button class="nav-item" data-filter="favorite">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.6l2.3 4.7 5.2.7-3.8 3.6.9 5.1L12 16.3l-4.6 2.4.9-5.1L4.5 10l5.2-.7z"/></svg>
+        <span>收藏</span><em id="countFav">0</em>
+      </button>
+      <button class="nav-item" data-filter="recent">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.5V12l3 1.8"/></svg>
+        <span>最近使用</span>
+      </button>
+    </nav>
+
+    <div class="side-title">分类 · 平台</div>
+    <div class="cat-list" id="catList"></div>
+
+    <div class="side-foot">
+      <button class="nav-item subtle" id="btnSettings">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-2.7-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3 15a2 2 0 1 1 0-4 1.6 1.6 0 0 0 1.6-1.1l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 10 5.9V5a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.6 1.6 0 0 0 21 12a2 2 0 1 1 0 4 1.6 1.6 0 0 0-1.6 1z"/></svg>
+        <span>设置</span>
+      </button>
+      <button class="nav-item subtle" id="btnLock">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4.5" y="10.5" width="15" height="9.5" rx="2.5"/><path d="M8.2 10.5V7.6a3.8 3.8 0 0 1 7.6 0v2.9"/></svg>
+        <span>锁定  Ctrl+L</span>
+      </button>
+    </div>
+  </aside>
+
+  <section class="list-pane">
+    <div class="list-head">
+      <h2 id="listTitle">全部条目</h2>
+      <span class="list-sub" id="listSub">0 个账号</span>
+    </div>
+    <div class="entry-list" id="entryList"></div>
+  </section>
+
+  <section class="detail-pane" id="detailPane">
+    <div class="empty" id="emptyState">
+      <div class="empty-art">
+        <svg viewBox="0 0 64 64" width="72" height="72" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="14" y="26" width="36" height="26" rx="6"/><path d="M23 26v-7a9 9 0 0 1 18 0v7"/><circle cx="32" cy="38" r="2.4"/><path d="M32 40.5V45"/>
+        </svg>
+      </div>
+      <h3>选择左侧条目查看详情</h3>
+      <p>账号与密码仅在解锁状态下于本机内存中解密显示</p>
+    </div>
+    <div class="detail" id="detail" hidden></div>
+  </section>
+</main>
+
+<!-- ===== 入口：首次设置 / 解锁 ===== -->
+<div class="gate" id="gate">
+  <div class="gate-card">
+    <div class="gate-logo">
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="10" width="16" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+    </div>
+    <h1 id="gateTitle">欢迎使用密匣</h1>
+    <p class="gate-desc" id="gateDesc">设置一个主密码，用它加密本机所有账号。<br/>主密码不会上传，也无法找回。</p>
+
+    <div class="field">
+      <input id="gatePwd" type="password" placeholder="主密码（至少 6 位）" autocomplete="off" />
+      <button class="eye" id="gateEye" type="button" title="显示/隐藏">显示</button>
+    </div>
+    <div class="field" id="gateConfirmWrap" hidden>
+      <input id="gatePwd2" type="password" placeholder="再次输入主密码" autocomplete="off" />
+    </div>
+
+    <div class="gate-error" id="gateError"></div>
+    <button class="btn btn-primary wide" id="gateSubmit">创建保险库</button>
+    <div class="gate-hint" id="gateHint">数据仅保存在本机 <span>%APPDATA%\VaultBox</span></div>
+  </div>
+</div>
+
+<!-- ===== 条目编辑弹窗 ===== -->
+<div class="modal-mask" id="entryModal" hidden>
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="entryModalTitle">新建条目</h3>
+      <button class="icon-btn" data-close="entryModal">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="row two">
+        <label class="field-block">
+          <span>名称 / 系统</span>
+          <input id="fName" placeholder="如：公司 OA、GitHub" autocomplete="off" />
+        </label>
+        <label class="field-block">
+          <span>分类</span>
+          <input id="fCategory" list="catOptions" placeholder="如：工作、邮箱、开发" autocomplete="off" />
+          <datalist id="catOptions"></datalist>
+        </label>
+      </div>
+
+      <label class="field-block">
+        <span>网址</span>
+        <div class="inline">
+          <input id="fUrl" placeholder="https://example.com" autocomplete="off" spellcheck="false" />
+          <button class="btn btn-ghost small" id="btnGrabUrl" type="button">读取浏览器</button>
+        </div>
+      </label>
+
+      <div class="acct-head">
+        <span>账号与密码</span>
+        <button class="mini-btn add-acct" id="btnAddAccount" type="button">＋ 添加账号</button>
+      </div>
+      <div class="acct-edit-list" id="acctEditList"></div>
+      <div class="acct-tip">同一网站可保存多个账号，密码按原样记录，不做任何格式校验</div>
+
+      <label class="field-block">
+        <span>备注说明</span>
+        <textarea id="fNote" rows="3" placeholder="如：二次验证方式、密保问题、绑定的手机号、到期时间…"></textarea>
+      </label>
+
+      <label class="check">
+        <input type="checkbox" id="fFavorite" /> <span>加入收藏</span>
+      </label>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close="entryModal">取消</button>
+      <button class="btn btn-primary" id="btnSaveEntry">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 设置弹窗 ===== -->
+<div class="modal-mask" id="settingsModal" hidden>
+  <div class="modal">
+    <div class="modal-head">
+      <h3>设置</h3>
+      <button class="icon-btn" data-close="settingsModal">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="setting-row">
+        <div><b>剪贴板自动清除</b><p>复制密码后多少秒清空剪贴板，0 表示不清除</p></div>
+        <input id="sClip" type="number" min="0" max="300" step="5" />
+      </div>
+      <div class="setting-row">
+        <div><b>空闲自动锁定</b><p>无操作多少分钟后自动锁定，0 表示不自动锁定</p></div>
+        <input id="sLock" type="number" min="0" max="240" step="5" />
+      </div>
+      <div class="setting-row">
+        <div><b>密码默认明文显示</b><p>开启后所有密码直接显示；关闭后默认显示为圆点，需要点单个密码的「显示」查看</p></div>
+        <label class="switch"><input type="checkbox" id="sPlain" /><i></i></label>
+      </div>
+      <div class="setting-row">
+        <div><b>窗口总在最前</b><p>避免被其他置顶窗口（提醒、悬浮窗）盖住而点不到按钮</p></div>
+        <label class="switch"><input type="checkbox" id="sTop" /><i></i></label>
+      </div>
+      <div class="setting-row">
+        <div><b>关闭窗口时最小化到托盘</b><p>关闭后仍可通过托盘或 Ctrl+Alt+S 唤起</p></div>
+        <label class="switch"><input type="checkbox" id="sTray" /><i></i></label>
+      </div>
+      <div class="setting-row">
+        <div><b>开机自动启动</b><p>登录 Windows 后自动运行并驻留托盘</p></div>
+        <label class="switch"><input type="checkbox" id="sLogin" /><i></i></label>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="setting-row">
+        <div><b>修改主密码</b><p>将用新主密码重新加密整个保险库</p></div>
+        <button class="btn btn-ghost small" id="btnChangePwd">修改</button>
+      </div>
+      <div class="setting-row">
+        <div><b>加密备份</b><p>导出仍为密文文件，可在新电脑导入</p></div>
+        <div class="btn-group">
+          <button class="btn btn-ghost small" id="btnExport">导出</button>
+          <button class="btn btn-ghost small" id="btnImport">导入</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div><b>数据位置</b><p id="dataDirText">%APPDATA%\VaultBox</p></div>
+        <button class="btn btn-ghost small" id="btnOpenDir">打开</button>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span class="ver" id="verText">v1.0.0</span>
+      <button class="btn btn-primary" data-close="settingsModal">完成</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 修改主密码弹窗 ===== -->
+<div class="modal-mask" id="pwdModal" hidden>
+  <div class="modal narrow">
+    <div class="modal-head">
+      <h3>修改主密码</h3>
+      <button class="icon-btn" data-close="pwdModal">×</button>
+    </div>
+    <div class="modal-body">
+      <label class="field-block"><span>当前主密码</span><input id="pOld" type="password" autocomplete="off" /></label>
+      <label class="field-block"><span>新主密码</span><input id="pNew" type="password" autocomplete="off" placeholder="至少 6 位" /></label>
+      <label class="field-block"><span>确认新主密码</span><input id="pNew2" type="password" autocomplete="off" /></label>
+      <div class="gate-error" id="pwdError"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close="pwdModal">取消</button>
+      <button class="btn btn-primary" id="btnSavePwd">确认修改</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 右键菜单 / 提示 ===== -->
+<div class="ctx" id="ctxMenu" hidden>
+  <button data-ctx="copyAccount">复制账号</button>
+  <button data-ctx="copyPassword">复制密码</button>
+  <div class="ctx-sep"></div>
+  <button data-ctx="edit">编辑</button>
+  <button data-ctx="favorite">收藏 / 取消收藏</button>
+  <div class="ctx-sep"></div>
+  <button data-ctx="delete" class="danger">删除</button>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+(async () => {
+  const s = (sel) => document.querySelector(sel);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  await sleep(900);
+  const isSetup = !s('#gateConfirmWrap').hidden;
+  s('#gatePwd').value = 'demo123456';
+  s('#gatePwd2').value = 'demo123456';
+  s('#gateSubmit').click();
+  await sleep(1800);
+  if (!s('#gate').classList.contains('hidden')) return JSON.stringify({ err: 'gate', isSetup, msg: s('#gateError').textContent });
+  s('#btnNew').click();
+  await sleep(450);
+  s('#fName').value = '公司 VPN';
+  s('#fCategory').value = '办公';
+  s('#fUrl').value = 'https://vpn.company.com';
+  s('#fNote').value = '管理员账号和自己账号都要存，注意区分。';
+  const rows = () => Array.from(document.querySelectorAll('#acctEditList .acct-edit'));
+  const fill = (row, a, p) => { row.querySelector('.a-account').value = a; row.querySelector('.a-password').value = p; };
+  fill(rows()[0], 'shu.anfeng', 'Shu@vpn2026');
+  s('#btnAddAccount').click();
+  await sleep(150);
+  fill(rows()[1], 'shu.anfeng.admin', 'Admin#8842');
+  s('#btnAddAccount').click();
+  await sleep(150);
+  fill(rows()[2], 'backup-dongguan', '');
+  await sleep(250);
+  return JSON.stringify({ rows: rows().length });
+})();
