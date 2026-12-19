@@ -34,6 +34,15 @@ fs.mkdirSync(OUT_DIR, { recursive: true });
 console.log('▶ 复制 Electron 运行时 …');
 copyDir(ELECTRON_DIST, OUT_DIR, (p) => !p.endsWith('default_app.asar'));
 
+// 语言包只留中文与英文，其余 50 多个 locales 占 38MB，分发时没必要带
+const localesDir = path.join(OUT_DIR, 'locales');
+if (fs.existsSync(localesDir)) {
+  const keep = new Set(['zh-CN.pak', 'en-US.pak']);
+  for (const f of fs.readdirSync(localesDir)) {
+    if (!keep.has(f)) fs.rmSync(path.join(localesDir, f), { force: true });
+  }
+}
+
 // 重命名主程序
 const srcExe = path.join(OUT_DIR, 'electron.exe');
 const exeName = '密匣.exe';
@@ -103,12 +112,14 @@ const size = fs.readdirSync(OUT_DIR).length;
 console.log(`\n✅ 打包完成：${outExe}`);
 console.log(`   目录：${OUT_DIR}（${size} 个顶层项）`);
 
-// 生成压缩包便于分发
+// 生成压缩包便于分发（SmallestSize + 保留顶层文件夹，解压即得一个目录）
 const zipPath = path.join(ROOT, 'dist', `密匣-${pkg.version}-win-x64.zip`);
 try {
   rmrf(zipPath);
-  execFileSync('powershell.exe', ['-NoProfile', '-Command',
-    `Compress-Archive -Path '${OUT_DIR}\\*' -DestinationPath '${zipPath}' -Force`]);
+  execFileSync('pwsh', ['-NoProfile', '-Command',
+    `Add-Type -AssemblyName System.IO.Compression.FileSystem; ` +
+    `[IO.Compression.ZipFile]::CreateFromDirectory('${OUT_DIR}', '${zipPath}', ` +
+    `[IO.Compression.CompressionLevel]::SmallestSize, $true)`]);
   console.log(`✅ 压缩包：${zipPath}`);
 } catch (e) {
   console.warn('压缩包生成失败：' + e.message);

@@ -6,7 +6,7 @@
 
 | 脚本 | 用途 |
 | --- | --- |
-| `pack.js` | 打包免安装版：复制 Electron 运行时、`electron.exe` → `密匣.exe`、内嵌 app 到 `resources/app`、resedit 写图标与版本信息、压缩 zip。产物在 `dist/` |
+| `pack.js` | 打包免安装版：复制 Electron 运行时（只留中英文语言包）、`electron.exe` → `密匣.exe`、内嵌 app 到 `resources/app`、resedit 写图标与版本信息、SmallestSize 压缩 zip。产物在 `dist/` |
 | `make-icon.ps1` | `assets/icon.png` → 多尺寸 `assets/icon.ico` |
 | `selftest.js` | 保险库核心自测：建库、错密码拒绝、解锁、改密、删除 |
 
