@@ -1,8 +1,9 @@
 ﻿Add-Type -AssemblyName System.Drawing
 
-$src = 'D:\workspaces\vaultbox\assets\icon_raw.png'
-$outPng = 'D:\workspaces\vaultbox\assets\icon.png'
-$outIco = 'D:\workspaces\vaultbox\assets\icon.ico'
+$root = Split-Path $PSScriptRoot -Parent
+$src = Join-Path $root 'assets\icon_raw.png'
+$outPng = Join-Path $root 'assets\icon.png'
+$outIco = Join-Path $root 'assets\icon.ico'
 
 $img = [System.Drawing.Image]::FromFile($src)
 

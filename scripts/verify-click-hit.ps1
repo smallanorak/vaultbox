@@ -18,7 +18,7 @@ public class K {
 '@
 [void][K]::SetProcessDPIAware()
 
-$root = 'D:\workspaces\vaultbox'
+$root = Split-Path $PSScriptRoot -Parent
 $exe = Join-Path $root 'dist\密匣-1.2.4-win-x64\密匣.exe'
 $sw = [K]::GetSystemMetrics(0); $sh = [K]::GetSystemMetrics(1)
 
