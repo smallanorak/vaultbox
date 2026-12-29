@@ -24,7 +24,12 @@ const ERR_TEXT = {
   VAULT_EXISTS: '保险库已存在',
   VAULT_LOCKED: '保险库已锁定，请重新解锁',
   VAULT_NOT_FOUND: '未找到保险库文件',
+  VAULT_CORRUPT: '保险库文件已损坏或格式不正确',
+  VAULT_UNSUPPORTED: '保险库版本暂不支持，请升级密匣',
   BACKUP_INVALID: '备份文件无效或已损坏',
+  BACKUP_UNSUPPORTED: '备份文件版本或加密参数不受支持',
+  EXPORT_SAME_FILE: '不能导出并覆盖当前保险库文件',
+  IMPORT_SAME_FILE: '不能导入当前保险库文件本身',
   INVALID_URL: '网址格式不正确'
 };
 
@@ -51,7 +56,9 @@ function domainOf(url) {
 function normalizeUrl(u) {
   const t = String(u || '').trim();
   if (!t) return '';
-  if (/^(https?|file|ftp):\/\//i.test(t)) return t;
+  if (/^https?:\/\//i.test(t)) return t;
+  // 拒绝本地文件、浏览器内部页和脚本协议；允许 localhost:8080 / IP:端口 等内网写法
+  if (/^(file|ftp|chrome|edge|about|javascript|data|vbscript|view-source):/i.test(t)) return '';
   return 'https://' + t.replace(/^\/+/, '');
 }
 
@@ -470,7 +477,14 @@ function collectAccounts() {
     .filter((a) => a.account || a.password);
 }
 
-function closeModal(id) { $('#' + id).hidden = true; }
+function closeModal(id) {
+  const modal = $('#' + id);
+  modal.hidden = true;
+  modal.querySelectorAll('input, textarea').forEach((el) => {
+    if (el.type === 'checkbox' || el.type === 'radio') el.checked = false;
+    else el.value = '';
+  });
+}
 
 // 弹窗前把窗口抬到最前（主窗口默认置顶），避免被其他置顶窗口盖住而“点了没反应”
 function raiseWin() {
@@ -491,19 +505,36 @@ function genPassword(len = 18) {
   const digit = '23456789';
   const sym = '!@#$%^&*-_=+?';
   const all = lower + upper + digit + sym;
-  const rnd = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
-  const pick = (s) => s[rnd(s.length)];
+  const randInt = (n) => {
+    const limit = Math.floor(0xFFFFFFFF / n) * n;
+    const buf = new Uint32Array(1);
+    do { crypto.getRandomValues(buf); } while (buf[0] >= limit);
+    return buf[0] % n;
+  };
+  const pick = (s) => s[randInt(s.length)];
   let out = pick(lower) + pick(upper) + pick(digit) + pick(sym);
   while (out.length < len) out += pick(all);
-  return out.split('').sort(() => rnd(3) - 1).join('');
+  const chars = out.split('');
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = randInt(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join('');
 }
 
 async function saveEntry() {
   const accounts = collectAccounts();
+  const rawUrl = $('#fUrl').value.trim();
+  const url = normalizeUrl(rawUrl);
+  if (rawUrl && !url) {
+    toast('仅支持 http/https 网址', 'err');
+    $('#fUrl').focus();
+    return;
+  }
   const payload = {
     name: $('#fName').value.trim(),
     category: $('#fCategory').value.trim(),
-    url: normalizeUrl($('#fUrl').value),
+    url,
     accounts,
     note: $('#fNote').value.trim(),
     favorite: $('#fFavorite').checked
@@ -531,6 +562,7 @@ function captureErrorText(reason) {
   switch (reason) {
     case 'not-browser': return '当前前台窗口不是浏览器，请先切换到浏览器页面';
     case 'address-bar-unreadable': return '无法读取地址栏，请点击浏览器地址栏后再试';
+    case 'unsupported-url': return '当前页面不是普通网页（仅支持 http/https），请切换后重试';
     case 'capture-failed': return '读取失败，请重试';
     default: return '未能获取地址，可在弹窗中手动填写网址';
   }
@@ -542,8 +574,13 @@ async function captureIntoModal() {
   try {
     const res = await call(api.captureBrowser());
     if (res && res.ok) {
-      $('#fUrl').value = normalizeUrl(res.url);
-      if (!$('#fName').value) $('#fName').value = guessNameFromUrl(res.url);
+      const url = normalizeUrl(res.url);
+      if (!url) {
+        toast(captureErrorText('unsupported-url'), 'err');
+        return;
+      }
+      $('#fUrl').value = url;
+      if (!$('#fName').value) $('#fName').value = guessNameFromUrl(url);
       toast(`已读取 ${res.browser} 当前网址`);
     } else {
       toast(captureErrorText(res && res.reason), 'err');
@@ -563,16 +600,18 @@ async function captureFromTitlebar() {
   try {
     const res = await call(api.captureBrowser());
     const clip = await call(api.readClipboard());
-    if (res && res.ok) {
+    const account = clip && clip.length < 120 && !clip.includes('\n') ? clip : '';
+    const url = res && res.ok ? normalizeUrl(res.url) : '';
+    if (url) {
       openEntryModal(null, {
-        url: normalizeUrl(res.url),
-        name: guessNameFromUrl(res.url),
-        account: clip && clip.length < 120 && !clip.includes('\n') ? clip : ''
+        url,
+        name: guessNameFromUrl(url),
+        account
       });
       toast(`已读取 ${res.browser} 当前网址，请补充账号密码`);
     } else {
-      openEntryModal(null, { account: clip && clip.length < 120 ? clip : '' });
-      toast(captureErrorText(res && res.reason), 'err', 3200);
+      openEntryModal(null, { account });
+      toast(captureErrorText(res && res.ok ? 'unsupported-url' : (res && res.reason)), 'err', 3200);
     }
   } catch (e) {
     toast(errText(e), 'err');
@@ -885,9 +924,12 @@ function bind() {
     try {
       const r = await call(api.importBackup());
       if (r.canceled) { toast('已取消'); return; }
-      toast('备份已导入，请使用备份对应的主密码解锁');
-      setTimeout(() => location.reload(), 900);
-    } catch (e) { toast(errText(e), 'err'); }
+      const backupName = r.backupPath ? String(r.backupPath).split(/[\\/]/).pop() : '';
+      const tip = '备份已导入，请使用备份对应的主密码解锁' +
+        (backupName ? `；原库已备份为 ${backupName}` : '');
+      toast(tip, 'ok', 5000);
+      setTimeout(() => location.reload(), 1100);
+    } catch (e) { toast(errText(e), 'err', 4500); }
   };
   $('#btnOpenDir').onclick = () => call(api.openDataDir());
   $('#btnChangePwd').onclick = () => {
@@ -949,7 +991,15 @@ function bind() {
     S.entries = [];
     S.selectedId = null;
     S.revealed = {};
-    $$('.modal-mask').forEach((m) => { m.hidden = true; });
+    $$('.modal-mask').forEach((m) => {
+      m.hidden = true;
+      m.querySelectorAll('input, textarea').forEach((el) => {
+        if (el.type === 'checkbox' || el.type === 'radio') el.checked = false;
+        else el.value = '';
+      });
+    });
+    $$('#search').forEach((el) => { el.value = ''; });
+    S.query = '';
     showGate();
   });
 
@@ -959,16 +1009,18 @@ function bind() {
       $('#gatePwd').focus();
       return;
     }
-    if (payload && payload.ok) {
+    const url = payload && payload.ok ? normalizeUrl(payload.url) : '';
+    if (url) {
       openEntryModal(null, {
-        url: normalizeUrl(payload.url),
-        name: guessNameFromUrl(payload.url),
-        account: payload.clipboard && payload.clipboard.length < 120 ? payload.clipboard.split(/\r?\n/)[0] : ''
+        url,
+        name: guessNameFromUrl(url),
+        account: payload.clipboard && payload.clipboard.length < 120
+          ? payload.clipboard.split(/\r?\n/)[0] : ''
       });
       toast(`已捕获 ${payload.browser} 的当前页面，填写账号密码即可保存`);
     } else {
       openEntryModal(null, {});
-      toast('未能读取浏览器地址，可手动填写', 'err');
+      toast(captureErrorText(payload && payload.ok ? 'unsupported-url' : (payload && payload.reason)), 'err');
     }
   });
 }

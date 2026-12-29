@@ -13,6 +13,36 @@ const FORMAT_VERSION = 1;
 function b64(buf) { return Buffer.from(buf).toString('base64'); }
 function unb64(str) { return Buffer.from(str, 'base64'); }
 
+function decodeB64(value, expectedLength, code) {
+  if (typeof value !== 'string' || !value || value.length % 4 !== 0 ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) {
+    throw new Error(code);
+  }
+  const buf = Buffer.from(value, 'base64');
+  if (!buf.length || (expectedLength && buf.length !== expectedLength)) throw new Error(code);
+  return buf;
+}
+
+/** 校验密文信封结构；只接受当前版本和受支持的 scrypt 参数。 */
+function validateEnvelope(raw, code = 'VAULT_CORRUPT') {
+  const unsupported = code === 'BACKUP_INVALID' ? 'BACKUP_UNSUPPORTED' : 'VAULT_UNSUPPORTED';
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(code);
+  if (typeof raw.v !== 'number') throw new Error(code);
+  if (raw.v !== FORMAT_VERSION) throw new Error(unsupported);
+  if (typeof raw.alg !== 'string') throw new Error(code);
+  if (raw.alg !== 'aes-256-gcm') throw new Error(unsupported);
+  const kdf = raw.kdf;
+  if (!kdf || typeof kdf !== 'object' || typeof kdf.name !== 'string') throw new Error(code);
+  if (kdf.name !== 'scrypt') throw new Error(unsupported);
+  if (kdf.N !== KDF.N || kdf.r !== KDF.r || kdf.p !== KDF.p) throw new Error(unsupported);
+  return {
+    salt: decodeB64(kdf.salt, 16, code),
+    iv: decodeB64(raw.iv, 12, code),
+    tag: decodeB64(raw.tag, 16, code),
+    data: decodeB64(raw.data, 0, code)
+  };
+}
+
 /** 统一账号结构：一条记录可含多个账号密码（同一网站多账号） */
 function normalizeAccounts(entry) {
   let list = Array.isArray(entry.accounts) ? entry.accounts : null;
@@ -101,27 +131,45 @@ class Vault {
   /** 解锁 */
   unlock(password) {
     if (!this.exists()) throw new Error('VAULT_NOT_FOUND');
-    const raw = JSON.parse(fs.readFileSync(this.file, 'utf8'));
-    const salt = unb64(raw.kdf.salt);
+    let raw;
+    try {
+      raw = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+    } catch {
+      throw new Error('VAULT_CORRUPT');
+    }
+    const { salt, iv, tag, data } = validateEnvelope(raw, 'VAULT_CORRUPT');
     const key = this.deriveKey(password, salt);
     let plain;
     try {
-      const decipher = crypto.createDecipheriv('aes-256-gcm', key, unb64(raw.iv));
-      decipher.setAuthTag(unb64(raw.tag));
-      plain = Buffer.concat([decipher.update(unb64(raw.data)), decipher.final()]);
+      const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+      decipher.setAuthTag(tag);
+      plain = Buffer.concat([decipher.update(data), decipher.final()]);
     } catch (e) {
+      if (Buffer.isBuffer(key)) key.fill(0);
       throw new Error('PASSWORD_INVALID');
     }
+    let parsed;
+    try {
+      parsed = JSON.parse(plain.toString('utf8'));
+    } catch {
+      if (Buffer.isBuffer(key)) key.fill(0);
+      throw new Error('VAULT_CORRUPT');
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      if (Buffer.isBuffer(key)) key.fill(0);
+      throw new Error('VAULT_CORRUPT');
+    }
+    if (!Array.isArray(parsed.entries)) parsed.entries = [];
     this.key = key;
     this.salt = salt;
-    this.data = JSON.parse(plain.toString('utf8'));
-    if (!Array.isArray(this.data.entries)) this.data.entries = [];
+    this.data = parsed;
     this.data.entries.forEach(normalizeAccounts);
     this.unlockedAt = Date.now();
     return true;
   }
 
   lock() {
+    if (Buffer.isBuffer(this.key)) this.key.fill(0);
     this.key = null;
     this.salt = null;
     this.data = null;
@@ -130,11 +178,23 @@ class Vault {
 
   /** 修改主密码（重新加密） */
   changeMaster(oldPw, newPw) {
-    this.unlock(oldPw);
     if (!newPw || newPw.length < 6) throw new Error('PASSWORD_TOO_SHORT');
-    this.salt = crypto.randomBytes(16);
-    this.key = this.deriveKey(newPw, this.salt);
-    this.persist();
+    this.unlock(oldPw);
+    const oldKey = this.key;
+    const oldSalt = this.salt;
+    const newSalt = crypto.randomBytes(16);
+    const newKey = this.deriveKey(newPw, newSalt);
+    this.key = newKey;
+    this.salt = newSalt;
+    try {
+      this.persist();
+    } catch (e) {
+      this.key = oldKey;
+      this.salt = oldSalt;
+      newKey.fill(0);
+      throw e;
+    }
+    if (Buffer.isBuffer(oldKey)) oldKey.fill(0);
     return true;
   }
 
@@ -207,18 +267,41 @@ class Vault {
   /** 导出为加密备份（仍是密文，可换机导入） */
   exportTo(targetPath) {
     if (!this.exists()) throw new Error('VAULT_NOT_FOUND');
+    if (path.resolve(targetPath) === path.resolve(this.file)) throw new Error('EXPORT_SAME_FILE');
     fs.copyFileSync(this.file, targetPath);
     return targetPath;
   }
 
-  /** 从备份导入（覆盖当前库，需随后解锁） */
+  /** 校验备份文件信封结构（不解密），失败抛 BACKUP_INVALID / BACKUP_UNSUPPORTED */
+  validateBackupFile(sourcePath) {
+    let raw;
+    try {
+      raw = JSON.parse(fs.readFileSync(sourcePath, 'utf8'));
+    } catch {
+      throw new Error('BACKUP_INVALID');
+    }
+    validateEnvelope(raw, 'BACKUP_INVALID');
+    return raw;
+  }
+
+  /** 从备份导入（覆盖当前库，需随后解锁）；覆盖前自动留一份旧库备份 */
   importFrom(sourcePath) {
-    const raw = JSON.parse(fs.readFileSync(sourcePath, 'utf8'));
-    if (!raw || raw.alg !== 'aes-256-gcm' || !raw.kdf) throw new Error('BACKUP_INVALID');
+    if (this.exists() && path.resolve(sourcePath) === path.resolve(this.file)) {
+      throw new Error('IMPORT_SAME_FILE');
+    }
+    const raw = this.validateBackupFile(sourcePath);
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
-    fs.copyFileSync(sourcePath, this.file);
+    let backupPath = null;
+    if (this.exists()) {
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      backupPath = this.file + '.pre-import-' + stamp + '.bak';
+      fs.copyFileSync(this.file, backupPath);
+    }
+    const tmp = this.file + '.import.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(raw, null, 2), { encoding: 'utf8', mode: 0o600 });
+    fs.renameSync(tmp, this.file);
     this.lock();
-    return true;
+    return { backupPath };
   }
 }
 

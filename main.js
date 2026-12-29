@@ -38,7 +38,7 @@ const DEFAULT_SETTINGS = {
   closeToTray: true,
   launchAtLogin: false,
   alwaysOnTop: false,          // true = 窗口总在最前；默认关闭，像普通窗口一样
-  plainPasswords: true         // true = 密码默认明文显示；false = 默认密文，逐个点击显示
+  plainPasswords: false        // true = 密码明文显示；false（默认）= 密文显示，按需逐条查看
 };
 
 function readSettings() {
@@ -117,6 +117,15 @@ function captureBrowserUrl() {
 }
 
 /* ------------------------------ 自动锁定 ------------------------------ */
+function lockVault(reason = 'manual') {
+  if (!vault.isUnlocked) return false;
+  vault.lock();
+  if (win && !win.isDestroyed()) {
+    try { win.webContents.send('vault:locked', { reason }); } catch { /* 忽略窗口已关闭 */ }
+  }
+  return true;
+}
+
 function startIdleWatcher() {
   if (idleTimer) clearInterval(idleTimer);
   idleTimer = setInterval(() => {
@@ -124,10 +133,7 @@ function startIdleWatcher() {
     if (!minutes || !vault.isUnlocked) return;
     let idle = 0;
     try { idle = powerMonitor.getSystemIdleTime(); } catch { idle = 0; }
-    if (idle >= minutes * 60) {
-      vault.lock();
-      if (win) win.webContents.send('vault:locked', { reason: 'idle' });
-    }
+    if (idle >= minutes * 60) lockVault('idle');
   }, 20000);
 }
 
@@ -147,7 +153,7 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
       spellcheck: false
     }
   });
@@ -208,8 +214,7 @@ function createTray() {
     {
       label: '锁定保险库',
       click: () => {
-        vault.lock();
-        if (win) win.webContents.send('vault:locked', { reason: 'manual' });
+        lockVault('manual');
         showWindow();
       }
     },
@@ -265,9 +270,8 @@ handle('vault:unlock', (password) => {
 });
 
 handle('vault:lock', () => {
-  vault.lock();
   // 无论谁触发锁定，都通知界面回到解锁页，避免界面显示已解锁而保险库已锁
-  if (win) win.webContents.send('vault:locked', { reason: 'ipc' });
+  lockVault('ipc');
   return true;
 });
 
@@ -314,8 +318,25 @@ handle('app:import', async () => {
     filters: [{ name: '密匣备份', extensions: ['dat'] }]
   });
   if (res.canceled || !res.filePaths.length) return { canceled: true };
-  vault.importFrom(res.filePaths[0]);
-  return { canceled: false, path: res.filePaths[0] };
+  const source = res.filePaths[0];
+  try {
+    vault.validateBackupFile(source);
+  } catch (e) {
+    throw new Error(e.message || 'BACKUP_INVALID');
+  }
+  const confirm = await dialog.showMessageBox(win, {
+    type: 'warning',
+    title: '导入加密备份',
+    message: '导入会替换当前保险库',
+    detail: '当前保险库会自动备份为 vault.dat.pre-import-*.bak。\n导入后需要使用该备份对应的主密码解锁。',
+    buttons: ['导入并替换', '取消'],
+    defaultId: 1,
+    cancelId: 1,
+    noLink: true
+  });
+  if (confirm.response !== 0) return { canceled: true };
+  const result = vault.importFrom(source);
+  return { canceled: false, path: source, backupPath: result.backupPath };
 });
 
 handle('win:minimize', () => { win.minimize(); });
@@ -415,9 +436,13 @@ if (!gotLock) {
     createWindow();
     createTray();
     startIdleWatcher();
+    try { globalShortcut.register('Control+Alt+S', () => triggerCaptureAndSave()); } catch { /* 热键被占用时忽略 */ }
+    // 系统锁屏/休眠/关机时立即锁定，避免设备无人看管期间保持解锁
     try {
-      globalShortcut.register('Control+Alt+S', () => triggerCaptureAndSave());
-    } catch { /* 热键被占用时忽略 */ }
+      powerMonitor.on('lock-screen', () => lockVault('lock-screen'));
+      powerMonitor.on('suspend', () => lockVault('suspend'));
+      powerMonitor.on('shutdown', () => lockVault('shutdown'));
+    } catch { /* 老系统不支持时忽略 */ }
     applyAutoLaunch(readSettings().launchAtLogin);
   });
 

@@ -79,15 +79,20 @@ try {
         } catch {}
     }
 
-    # 优先：看起来像网址的地址栏内容
+    # 优先：只接受普通网页地址；浏览器内部页/本地文件页明确提示不支持
+    $unsupported = $false
     foreach ($c in $candidates) {
-        if ($c.value -match '^(https?://|file://|chrome://|edge://)' ) { $url = $c.value; break }
-        if ($c.cls -match 'Omnibox|UrlBar|AddressBar|urlbar' -and $c.value -match '\.') { $url = $c.value; break }
+        if ($c.value -match '^(https?://)' ) { $url = $c.value; break }
+        if ($c.value -match '^(chrome|edge|file|ftp|about|view-source):' ) { $unsupported = $true }
+        if (-not $url -and $c.cls -match 'Omnibox|UrlBar|AddressBar|urlbar' -and $c.value -match '\.' -and $c.value -notmatch '^(chrome|edge|file|ftp|about|view-source):') { $url = $c.value; break }
     }
-    if (-not $url) {
+    if (-not $url -and -not $unsupported) {
         foreach ($c in $candidates) {
             if ($c.value -match '^[\w.-]+\.[a-z]{2,}(/|$|:)' ) { $url = $c.value; break }
         }
+    }
+    if (-not $url -and $unsupported) {
+        Write-Out @{ ok = $false; reason = 'unsupported-url'; process = $name; browser = $map[$name]; title = $windowTitle }
     }
 } catch {}
 
