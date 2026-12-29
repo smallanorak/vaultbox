@@ -170,7 +170,16 @@ function createWindow() {
   win.on('closed', () => { win = null; });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    // 仅允许 http/https 外链交给系统浏览器，拒绝 file:/javascript:/smb: 等危险协议
+    let parsed;
+    try {
+      parsed = new URL(url);
+    } catch {
+      return { action: 'deny' };
+    }
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      shell.openExternal(parsed.toString());
+    }
     return { action: 'deny' };
   });
 }

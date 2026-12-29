@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  selftest:
+    name: 核心逻辑自测
+    runs-on: ubuntu-latest
+    env:
+      # 自测不启动 Electron，只需核心加密逻辑；跳过二进制下载加速 CI
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: 安装 Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - name: 安装依赖
+        run: npm ci
+      - name: 语法检查
+        run: node --check main.js
+      - name: 运行自测
+        run: node scripts/selftest.js
