@@ -1,7 +1,7 @@
 {
   "name": "vaultbox",
   "productName": "密匣",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "description": "本地加密密码保险库 · 不依赖浏览器保存账号密码",
   "main": "main.js",
   "author": "VaultBox",

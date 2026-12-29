@@ -118,7 +118,7 @@ Windows 免安装桌面密码保险库。所有账号密码经 **scrypt 派生�
 
 ## 从源码运行
 
-**下载**：免安装版在 [GitHub Releases · v1.2.4](https://github.com/smallanorak/vaultbox/releases/download/v1.2.4/vaultbox-1.2.4-win-x64.zip)（约 96 MB，解压即用，含 `密匣.exe`）。仓库只放源码，不存二进制。
+**下载**：免安装版在 [GitHub Releases · v1.2.5](https://github.com/smallanorak/vaultbox/releases/download/v1.2.5/vaultbox-1.2.5-win-x64.zip)（约 146 MB，解压即用，含 `密匣.exe`）。仓库只放源码，不存二进制。
 
 分发版为减小体积只保留中文 / 英文语言包（`locales/zh-CN.pak`、`en-US.pak`），其余系统语言会回落到英文界面。
 

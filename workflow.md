@@ -96,7 +96,15 @@ Electron 主进程 (main.js)
 
 - v1.2.4 命中测试（系统级，非注入事件）：打包版新建弹窗内「弹窗标题 / 名称输入框 / 读取浏览器 / ＋添加账号 / 生成 / 删除账号× / 加入收藏 / 取消 / 保存 / 关闭×」十处 `WM_NCHITTEST` 全部 `HTCLIENT`；真实鼠标点击「保存」后 `vault.dat` 347→671 字节。修复前同一点为 `HTCAPTION`、点击无任何变化。`DEV_WIN_STATE.onTop` 现为 `false`。
 
+- v1.2.5 安全加固：`selftest.js` 覆盖导出/导入自动备份、同路径导出拒绝、非法备份（`BACKUP_INVALID` / `BACKUP_UNSUPPORTED`）拒绝且库不变、损坏库返回 `VAULT_CORRUPT`；Electron 冒烟确认 `sandbox` 下 preload/IPC 正常、默认密文显示。
+
 ## 5. 变更记录
+
+### v1.2.5 — 备份安全、自动锁定与密码生成加固
+- 导入备份前校验信封结构、版本与算法参数；当前库存在时先生成 `vault.dat.pre-import-<时间戳>.bak`，再原子替换；损坏或不支持的备份直接拒绝，不触碰现有数据；导出禁止覆盖当前库文件。
+- 系统锁屏 / 休眠 / 关机时自动锁定；锁定与改密时清零内存密钥；默认密文显示；Electron 开启 `sandbox`。
+- 网址只接受 `http/https`，读取浏览器网址时拒绝 `file/ftp/chrome` 等协议；随机密码改用拒绝采样 + Fisher-Yates 洗牌。
+- 损坏库文件统一返回 `VAULT_CORRUPT`，不再抛出原始 JSON 异常；README 同步运行环境、自动锁定与备份说明。
 
 ### v1.2.4 — 修掉「弹窗里所有按钮点了没反应」的真正原因
 - 根因：锁定遮罩 `.gate`（`position:fixed; inset:56px 0 0 0`）上写了 `-webkit-app-region: drag`。解锁后它只设了 `opacity:0; pointer-events:none`，**仍在命中栈里**，而 `pointer-events:none` 并不会解除拖拽区。于是标题栏以下的整扇窗口被 Windows 判为标题栏（`WM_NCHITTEST` → `HTCAPTION`），鼠标按下被系统当作「拖动窗口」消费掉，页面根本收不到 click。键盘不受影响，所以输入框能打字、按钮全死。

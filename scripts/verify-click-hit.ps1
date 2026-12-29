@@ -19,7 +19,8 @@ public class K {
 [void][K]::SetProcessDPIAware()
 
 $root = Split-Path $PSScriptRoot -Parent
-$exe = Join-Path $root 'dist\密匣-1.2.4-win-x64\密匣.exe'
+$pkg = Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json
+$exe = Join-Path $root "dist\密匣-$($pkg.version)-win-x64\密匣.exe"
 $sw = [K]::GetSystemMetrics(0); $sh = [K]::GetSystemMetrics(1)
 
 for ($i = 0; $i -lt 20; $i++) {
