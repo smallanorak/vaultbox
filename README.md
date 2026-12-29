@@ -128,7 +128,8 @@ npm start          # 开发运行
 npm run pack       # 打包免安装版到 dist/密匣-<version>-win-x64/（含 密匣.exe 与 zip）
 ```
 
-> `dist/` 与 `node_modules/` 不入库；仓库只放源码，安装包用上面命令自行生成。
+> `dist/` 与 
+ode_modules/` 不入库；仓库只放源码，安装包用上面命令自行生成。
 
 目录结构：
 
@@ -161,6 +162,12 @@ powershell -ExecutionPolicy Bypass -File scripts\verify-click-hit.ps1   # 打包
 - 仅 Windows；免安装版为文件夹形式，首次运行建议固定到任务栏或发送快捷方式到桌面。
 - 无浏览器扩展、无自动填充、无跨设备同步——这些都需要联网或额外权限，与「零网络」定位冲突。
 
+## 联系与咨询
+
+- 联系邮箱：[cxb_work@aliyun.com](mailto:cxb_work@aliyun.com)
+- 可承接：软件定制、运维托管、生产问题排查
+- 了解更多：[smallanorak.github.io](https://smallanorak.github.io/)
+
 ## 许可
 
 [MIT](LICENSE)
@@ -168,3 +175,4 @@ powershell -ExecutionPolicy Bypass -File scripts\verify-click-hit.ps1   # 打包
 ---
 
 **English**: VaultBox is a Windows password vault that stores credentials in a single locally-encrypted file (scrypt + AES-256-GCM). It makes no network requests at all, never touches the browser password store, supports multiple accounts per site, and keeps passwords verbatim — including legacy or internal-system passwords that other managers reject.
+
